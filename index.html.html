@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Éditeur PDF Mobile</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tap-highlight-none { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-24 tap-highlight-none">
+
+  <!-- En-tête mobile -->
+  <header class="bg-blue-600 text-white sticky top-0 z-20 shadow-md">
+    <div class="max-w-md mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight">Éditeur PDF Mobile</h1>
+          <p class="text-xs text-blue-100">Rotation, Couleur &amp; Sheet</p>
+        </div>
+      </div>
+      <span id="badge-pages" class="hidden text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-full">0 pages</span>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Toast de notification -->
+    <div id="toast" class="hidden fixed bottom-20 left-4 right-4 max-w-md mx-auto z-30 rounded-xl px-4 py-3 text-sm font-medium shadow-lg transition-all"></div>
+
+    <!-- 1. Choix du fichier PDF -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-3">1. Fichier PDF</h2>
+      <label for="input-pdf" class="flex flex-col items-center justify-center border-2 border-dashed border-blue-300 bg-blue-50/60 hover:bg-blue-50 active:bg-blue-100 rounded-xl p-5 cursor-pointer transition">
+        <svg class="w-8 h-8 text-blue-600 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+        </svg>
+        <span id="lbl-fichier" class="text-sm font-semibold text-slate-700 text-center">Appuyez pour choisir un PDF</span>
+        <span id="lbl-sous-fichier" class="text-xs text-slate-500 mt-1">Traitement 100 % sur votre appareil</span>
+      </label>
+      <input id="input-pdf" type="file" accept="application/pdf" class="hidden" />
+    </section>
+
+    <!-- 2. Paramètres de modification -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-blue-600">2. Modifier des pages</h2>
+
+      <!-- Pages -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="input-pages" class="text-sm font-medium text-slate-700">Numéros de pages (séparés par ,)</label>
+          <button id="btn-toutes" type="button" class="text-xs font-semibold text-blue-600 hover:underline">Toutes</button>
+        </div>
+        <input id="input-pages" type="text" inputmode="text" placeholder="Ex : 1, 3, 5"
+          class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:bg-white focus:outline-none" />
+      </div>
+
+      <!-- Rotation -->
+      <div>
+        <span class="block text-sm font-medium text-slate-700 mb-1.5">Rotation (90° par tour)</span>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="flex items-center justify-between rounded-xl border border-slate-300 bg-slate-50 px-2 py-1.5">
+            <button id="btn-rot-moins" type="button" class="w-9 h-9 rounded-lg bg-white border border-slate-200 font-bold text-lg text-slate-700 active:bg-slate-200">-</button>
+            <span id="lbl-rotations" class="text-sm font-bold text-slate-800">0 fois</span>
+            <button id="btn-rot-plus" type="button" class="w-9 h-9 rounded-lg bg-white border border-slate-200 font-bold text-lg text-slate-700 active:bg-slate-200">+</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+            <button id="btn-dir-droite" type="button" class="rounded-lg py-2 text-xs font-bold bg-white text-blue-600 shadow-sm">Droite</button>
+            <button id="btn-dir-gauche" type="button" class="rounded-lg py-2 text-xs font-semibold text-slate-600">Gauche</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Couleur -->
+      <div>
+        <span class="block text-sm font-medium text-slate-700 mb-1.5">Mode couleur</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-mode="C" class="mode-btn rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 py-2.5 px-2 text-center">
+            <div class="text-sm font-bold">C</div>
+            <div class="text-[11px]">Couleur</div>
+          </button>
+          <button type="button" data-mode="NB" class="mode-btn rounded-xl border border-slate-200 bg-slate-50 text-slate-700 py-2.5 px-2 text-center">
+            <div class="text-sm font-bold">NB</div>
+            <div class="text-[11px]">Noir &amp; Blanc</div>
+          </button>
+          <button type="button" data-mode="NBB" class="mode-btn rounded-xl border border-slate-200 bg-slate-50 text-slate-700 py-2.5 px-2 text-center">
+            <div class="text-sm font-bold">NBB</div>
+            <div class="text-[11px]">N&amp;B + Bleu</div>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-ajouter" type="button"
+        class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm py-3 shadow-sm transition">
+        Appliquer à ces pages
+      </button>
+    </section>
+
+    <!-- 3. Liste des modifications -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-600">3. Modifications enregistrées</h2>
+        <button id="btn-effacer" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Tout effacer</button>
+      </div>
+      <div id="liste-modifs" class="space-y-2 text-sm text-slate-500">
+        <p class="text-xs italic text-slate-400">Aucune modification ajoutée pour le moment.</p>
+      </div>
+    </section>
+
+    <!-- 4. Option Sheet -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+      <div>
+        <div class="text-sm font-bold text-slate-800">Option Sheet</div>
+        <div class="text-xs text-slate-500">Regrouper 2 pages par feuille A4</div>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input id="chk-sheet" type="checkbox" class="sr-only peer" />
+        <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:after:translate-x-5"></div>
+      </label>
+    </section>
+
+    <!-- Lien de téléchargement manuel de secours -->
+    <div id="zone-telechargement" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center">
+      <p class="text-sm font-semibold text-emerald-800 mb-2">PDF modifié prêt !</p>
+      <a id="lien-telechargement" href="#" download="document_modifie.pdf"
+         class="inline-block rounded-xl bg-emerald-600 text-white font-bold text-sm px-5 py-2.5 shadow-sm">
+        Télécharger le PDF
+      </a>
+    </div>
+
+  </main>
+
+  <!-- Barre d'action fixe en bas -->
+  <div class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 p-3 z-20">
+    <div class="max-w-md mx-auto">
+      <button id="btn-generer" type="button"
+        class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-base py-3.5 shadow-md transition flex items-center justify-center gap-2">
+        <span id="txt-generer">Générer le PDF modifié</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const state = {
+      pdfBytes: null,
+      fileName: '',
+      nbPages: 0,
+      nbRotations: 0,
+      direction: 'droite',
+      modeCouleur: 'C',
+      reglages: {},
+      historique: []
+    };
+
+    const elInputPdf = document.getElementById('input-pdf');
+    const elLblFichier = document.getElementById('lbl-fichier');
+    const elLblSousFichier = document.getElementById('lbl-sous-fichier');
+    const elBadgePages = document.getElementById('badge-pages');
+    const elInputPages = document.getElementById('input-pages');
+    const elLblRot = document.getElementById('lbl-rotations');
+    const elBtnDroite = document.getElementById('btn-dir-droite');
+    const elBtnGauche = document.getElementById('btn-dir-gauche');
+    const elListeModifs = document.getElementById('liste-modifs');
+    const elChkSheet = document.getElementById('chk-sheet');
+    const elBtnGenerer = document.getElementById('btn-generer');
+    const elTxtGenerer = document.getElementById('txt-generer');
+    const elZoneDl = document.getElementById('zone-telechargement');
+    const elLienDl = document.getElementById('lien-telechargement');
+    const elToast = document.getElementById('toast');
+
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      clearTimeout(toastTimer);
+      elToast.textContent = msg;
+      elToast.className = 'fixed bottom-20 left-4 right-4 max-w-md mx-auto z-30 rounded-xl px-4 py-3 text-sm font-medium shadow-lg ';
+      if (type === 'error') elToast.className += 'bg-rose-600 text-white';
+      else if (type === 'success') elToast.className += 'bg-emerald-600 text-white';
+      else elToast.className += 'bg-slate-800 text-white';
+      toastTimer = setTimeout(() => elToast.classList.add('hidden'), 3500);
+    }
+
+    elInputPdf.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const doc = await PDFLib.PDFDocument.load(bytes);
+        state.pdfBytes = bytes;
+        state.fileName = file.name;
+        state.nbPages = doc.getPageCount();
+        state.reglages = {};
+        state.historique = [];
+        elZoneDl.classList.add('hidden');
+
+        elLblFichier.textContent = file.name;
+        elLblSousFichier.textContent = `${state.nbPages} page(s) prête(s) à être modifiée(s)`;
+        elBadgePages.textContent = `${state.nbPages} pages`;
+        elBadgePages.classList.remove('hidden');
+        renderListe();
+        showToast('PDF chargé avec succès.', 'success');
+      } catch (err) {
+        showToast('Impossible de lire ce fichier PDF.', 'error');
+      }
+    });
+
+    document.getElementById('btn-toutes').addEventListener('click', () => {
+      if (!state.nbPages) {
+        showToast('Choisissez d’abord un PDF.', 'error');
+        return;
+      }
+      const arr = Array.from({ length: state.nbPages }, (_, i) => i + 1);
+      elInputPages.value = arr.join(', ');
+    });
+
+    document.getElementById('btn-rot-moins').addEventListener('click', () => {
+      if (state.nbRotations > 0) state.nbRotations--;
+      elLblRot.textContent = `${state.nbRotations} fois`;
+    });
+
+    document.getElementById('btn-rot-plus').addEventListener('click', () => {
+      if (state.nbRotations < 3) state.nbRotations++;
+      elLblRot.textContent = `${state.nbRotations} fois`;
+    });
+
+    function setDirection(dir) {
+      state.direction = dir;
+      if (dir === 'droite') {
+        elBtnDroite.className = 'rounded-lg py-2 text-xs font-bold bg-white text-blue-600 shadow-sm';
+        elBtnGauche.className = 'rounded-lg py-2 text-xs font-semibold text-slate-600';
+      } else {
+        elBtnGauche.className = 'rounded-lg py-2 text-xs font-bold bg-white text-blue-600 shadow-sm';
+        elBtnDroite.className = 'rounded-lg py-2 text-xs font-semibold text-slate-600';
+      }
+    }
+    elBtnDroite.addEventListener('click', () => setDirection('droite'));
+    elBtnGauche.addEventListener('click', () => setDirection('gauche'));
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.modeCouleur = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.className = 'mode-btn rounded-xl border border-slate-200 bg-slate-50 text-slate-700 py-2.5 px-2 text-center';
+        });
+        btn.className = 'mode-btn rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 py-2.5 px-2 text-center';
+      });
+    });
+
+    function renderListe() {
+      if (state.historique.length === 0) {
+        elListeModifs.innerHTML = '<p class="text-xs italic text-slate-400">Aucune modification ajoutée pour le moment.</p>';
+        return;
+      }
+      elListeModifs.innerHTML = state.historique.map((item) => `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+          <span class="text-xs font-medium text-slate-700">Pages [${item.pages.join(', ')}] &rarr; ${item.rot}x ${item.dir} | ${item.mode}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-ajouter').addEventListener('click', () => {
+      if (!state.pdfBytes) {
+        showToast('Choisissez d’abord un PDF.', 'error');
+        return;
+      }
+      const raw = elInputPages.value.trim();
+      const pages = [];
+      for (const part of raw.split(',')) {
+        const n = parseInt(part.trim(), 10);
+        if (!isNaN(n) && n >= 1 && n <= state.nbPages && !pages.includes(n)) {
+          pages.push(n);
+        }
+      }
+      if (pages.length === 0) {
+        showToast(`Entrez des pages entre 1 et ${state.nbPages}.`, 'error');
+        return;
+      }
+
+      const angle = ((state.direction === 'droite' ? 1 : -1) * state.nbRotations * 90 + 360) % 360;
+      for (const p of pages) {
+        const prevAngle = state.reglages[p]?.angle || 0;
+        state.reglages[p] = {
+          angle: (prevAngle + angle) % 360,
+          mode: state.modeCouleur
+        };
+      }
+      state.historique.push({
+        pages,
+        rot: state.nbRotations,
+        dir: state.direction,
+        mode: state.modeCouleur
+      });
+      elInputPages.value = '';
+      renderListe();
+      showToast('Modification ajoutée !', 'success');
+    });
+
+    document.getElementById('btn-effacer').addEventListener('click', () => {
+      state.reglages = {};
+      state.historique = [];
+      renderListe();
+      showToast('Modifications effacées.');
+    });
+
+    async function renderPageAsImageBytes(pdfJsDoc, pageNum, extraAngle, mode) {
+      const page = await pdfJsDoc.getPage(pageNum);
+      const totalRot = (page.rotate + extraAngle) % 360;
+      const viewport = page.getViewport({ scale: 1.6, rotation: totalRot });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      const ctx = canvas.getContext('2d');
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (mode === 'NB') {
+          d[i] = d[i + 1] = d[i + 2] = lum;
+        } else if (mode === 'NBB') {
+          const l = lum / 255;
+          if (l < 0.5) {
+            const t = l * 2;
+            d[i] = 0;
+            d[i + 1] = 0;
+            d[i + 2] = Math.round(255 * t);
+          } else {
+            const t = (l - 0.5) * 2;
+            d[i] = Math.round(255 * t);
+            d[i + 1] = Math.round(255 * t);
+            d[i + 2] = 255;
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+      const arrBuf = await blob.arrayBuffer();
+      return {
+        bytes: new Uint8Array(arrBuf),
+        widthPt: viewport.width / 1.6,
+        heightPt: viewport.height / 1.6
+      };
+    }
+
+    elBtnGenerer.addEventListener('click', async () => {
+      if (!state.pdfBytes) {
+        showToast('Choisissez d’abord un PDF.', 'error');
+        return;
+      }
+
+      elBtnGenerer.disabled = true;
+      elTxtGenerer.textContent = 'Traitement en cours...';
+
+      try {
+        const srcDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
+        const nouveauDoc = await PDFLib.PDFDocument.create();
+
+        const needsRaster = Object.values(state.reglages).some((r) => r.mode !== 'C');
+        const pdfJsDoc = needsRaster
+          ? await pdfjsLib.getDocument({ data: state.pdfBytes.slice() }).promise
+          : null;
+
+        for (let i = 0; i < state.nbPages; i++) {
+          const numPage = i + 1;
+          const reg = state.reglages[numPage];
+
+          if (reg && reg.mode !== 'C') {
+            const imgInfo = await renderPageAsImageBytes(pdfJsDoc, numPage, reg.angle, reg.mode);
+            const pngImg = await nouveauDoc.embedPng(imgInfo.bytes);
+            const newPage = nouveauDoc.addPage([imgInfo.widthPt, imgInfo.heightPt]);
+            newPage.drawImage(pngImg, {
+              x: 0,
+              y: 0,
+              width: imgInfo.widthPt,
+              height: imgInfo.heightPt
+            });
+          } else {
+            const [copied] = await nouveauDoc.copyPages(srcDoc, [i]);
+            if (reg && reg.angle !== 0) {
+              const cur = copied.getRotation().angle;
+              copied.setRotation(PDFLib.degrees((cur + reg.angle) % 360));
+            }
+            nouveauDoc.addPage(copied);
+          }
+        }
+
+        const faireSheet = elChkSheet.checked;
+        let docFinal = nouveauDoc;
+
+        if (faireSheet) {
+          docFinal = await PDFLib.PDFDocument.create();
+          const a4W = 841.89;
+          const a4H = 595.28;
+          const pages = nouveauDoc.getPages();
+
+          for (let i = 0; i < pages.length; i += 2) {
+            const sheetPage = docFinal.addPage([a4W, a4H]);
+            const embedded1 = await docFinal.embedPage(pages[i]);
+            const s1 = Math.min((a4W / 2) / embedded1.width, a4H / embedded1.height);
+            const w1 = embedded1.width * s1;
+            const h1 = embedded1.height * s1;
+            sheetPage.drawPage(embedded1, {
+              x: ((a4W / 2) - w1) / 2,
+              y: (a4H - h1) / 2,
+              width: w1,
+              height: h1
+            });
+
+            if (i + 1 < pages.length) {
+              const embedded2 = await docFinal.embedPage(pages[i + 1]);
+              const s2 = Math.min((a4W / 2) / embedded2.width, a4H / embedded2.height);
+              const w2 = embedded2.width * s2;
+              const h2 = embedded2.height * s2;
+              sheetPage.drawPage(embedded2, {
+                x: (a4W / 2) + ((a4W / 2) - w2) / 2,
+                y: (a4H - h2) / 2,
+                width: w2,
+                height: h2
+              });
+            }
+          }
+        }
+
+        const outBytes = await docFinal.save();
+        const blob = new Blob([outBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const baseName = state.fileName.replace(/\.pdf$/i, '');
+        const outName = `${baseName}${faireSheet ? '_modifie_sheet.pdf' : '_modifie.pdf'}`;
+
+        elLienDl.href = url;
+        elLienDl.download = outName;
+        elZoneDl.classList.remove('hidden');
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        showToast('PDF généré avec succès !', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de la génération du PDF.', 'error');
+      } finally {
+        elBtnGenerer.disabled = false;
+        elTxtGenerer.textContent = 'Générer le PDF modifié';
+      }
+    });
+  </script>
+</body>
+</html>
